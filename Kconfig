@@ -1,0 +1,8 @@
+menu "Limine on TKernel"
+    config LoT
+        tristate "LoT module"
+        default m
+        depends on m
+        help
+            "Module for Limine Protocol extra support on TKernel"
+endmenu
