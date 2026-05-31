@@ -17,6 +17,7 @@ LD	:=	$(CONFIG_ARCH)-linux-gnu-ld
 C_SOURCES      := $(shell find * -name "*.c")
 C_FLAGS        = -Wall -fno-pie -fno-pic -Wextra -ffreestanding -fno-optimize-sibling-calls -fno-stack-protector -fno-omit-frame-pointer -I ../../include -I ./include -MMD -mcmodel=large
 OBJS           := $(C_SOURCES:%.c=%.o) $(S_SOURCES:%.s=%.o)
+# LIBS			:= $(shell find lib/ -name "lib*.a")
 LD_FLAGS       := -nostdlib -e _start -T ../module_default.ld
 LD					:= ld.lld
 DEPS           := $(OBJS:%.o=%.d)
@@ -29,7 +30,7 @@ all: $(ModuleName).tkm
 	$(V)$(CC) $(C_FLAGS) -c -o $@ $<
 
 $(ModuleName).tkm:	$(OBJS)
-	$(V)$(LD) $(LD_FLAGS) -r -o $@ $^
+	$(V)$(LD) $(LD_FLAGS) -r -o $@ $^ -static $(LIBS)
 	$(Q) cp $@ ../
 
 else 

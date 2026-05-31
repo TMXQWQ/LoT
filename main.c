@@ -1,8 +1,13 @@
+#include "acpi.h"
+#include "frame.h"
+#include "gdt.h"
+#include "idt.h"
 #include "kernel.h"
 #include "printk.h"
 #include "tkm.h"
 #include <elf.h>
 #include <stdint.h>
+#include "page.h"
 
 /* Module Info */
 #define Mod_Name               Limine_on_TKernel
@@ -16,7 +21,14 @@ kernel_info *_kinfo;
 
 uintptr_t module_init(void)
 {
-    printk("test\n");
+    plogk_info_stack[++plogk_info_ptr] = "LoT";
+    plogk("Start init Limine_on_TKernel module.\n");
+    init_gdt();
+    init_idt();
+    acpi_init();
+    page_init();
+    init_frame();
+    plogk_info_ptr--;
     return 0;
 }
 module_info *_start(kernel_info *ki)

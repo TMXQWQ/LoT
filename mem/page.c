@@ -17,6 +17,8 @@
 #include "printk.h"
 #include "stdlib.h"
 #include "string.h"
+#include "interrupt.h"
+#include "debug.h"
 
 page_directory_t  kernel_page_dir;
 page_directory_t *current_directory = 0;
