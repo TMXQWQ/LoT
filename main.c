@@ -18,10 +18,22 @@
 /* End Of Module Info */
 
 kernel_info *_kinfo;
+uintptr_t module_init(void);
+
+
+module_info mi = {
+    .name         = MI_NAME,
+    .init         = module_init,
+    .version      = KPI_VERSION,
+    .export_table = NULL,
+    .export_count = 0,
+    .dependencies = NULL,
+    .dep_count    = 0,
+};
 
 uintptr_t module_init(void)
 {
-    plogk_info_stack[++plogk_info_ptr] = "LoT";
+    plogk_info_stack[++plogk_info_ptr] = "UxTK";
     plogk("Start init Limine_on_TKernel module.\n");
     init_gdt();
     init_idt();
@@ -33,9 +45,6 @@ uintptr_t module_init(void)
 }
 module_info *_start(kernel_info *ki)
 {
-    static module_info mi;
-    _kinfo  = ki;
-    mi.name = MI_NAME;
-    mi.init = module_init;
+    _kinfo=ki;
     return (module_info*)&mi;
 }

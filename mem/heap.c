@@ -14,7 +14,6 @@
 #include "hhdm.h"
 #include "limine.h"
 #include "page.h"
-#include "printk.h"
 #include "stddef.h"
 #include "stdint.h"
 #include "string.h"
