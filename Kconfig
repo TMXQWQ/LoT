@@ -1,8 +1,8 @@
-menu "Limine on TKernel"
-    config LoT
-        tristate "LoT module"
+menu "Uinxed-Kernel on TKernel"
+    config UxTK
+        tristate "UxTK module"
         default m
         depends on m
         help
-            "Module for Limine Protocol extra support on TKernel"
+            "Uinxed-Kernel on TKernel"
 endmenu

@@ -1,6 +1,6 @@
 -include ../../.config
 
-ModuleName  := LoT
+ModuleName  := UxTK
 ifeq ($(VERBOSE), 1)
   V=
   Q=

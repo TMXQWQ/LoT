@@ -10,7 +10,7 @@
 #include "page.h"
 
 /* Module Info */
-#define Mod_Name               Limine_on_TKernel
+#define Mod_Name               UxTK
 #define __macro_to_str_impl(m) #m
 #define __macro_to_str(m)      __macro_to_str_impl(m)
 
@@ -20,13 +20,20 @@
 kernel_info *_kinfo;
 uintptr_t module_init(void);
 
+/* ---------- 导出符号表 ---------- */
+#define EXPORT_COUNT 2
+kpi_export_sym mm_exports[] = {
+    { "alloc_frames", (uintptr_t)alloc_frames, STT_FUNC },
+    { "free_frame",  (uintptr_t)free_frame,  STT_FUNC },
+};
+
 
 module_info mi = {
     .name         = MI_NAME,
     .init         = module_init,
     .version      = KPI_VERSION,
-    .export_table = NULL,
-    .export_count = 0,
+    .export_table = mm_exports,
+    .export_count = EXPORT_COUNT,
     .dependencies = NULL,
     .dep_count    = 0,
 };
