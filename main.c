@@ -1,13 +1,14 @@
 #include "acpi.h"
 #include "frame.h"
 #include "gdt.h"
+#include "heap.h"
 #include "idt.h"
 #include "kernel.h"
+#include "page.h"
 #include "printk.h"
 #include "tkm.h"
 #include <elf.h>
 #include <stdint.h>
-#include "page.h"
 
 /* Module Info */
 #define Mod_Name               UxTK
@@ -18,15 +19,15 @@
 /* End Of Module Info */
 
 kernel_info *_kinfo;
-uintptr_t module_init(void);
+uintptr_t    module_init(void);
 
 /* ---------- 导出符号表 ---------- */
+// Export Symbols
 #define EXPORT_COUNT 2
 kpi_export_sym mm_exports[] = {
-    { "alloc_frames", (uintptr_t)alloc_frames, STT_FUNC },
-    { "free_frame",  (uintptr_t)free_frame,  STT_FUNC },
+    {"alloc_frames", (uintptr_t)alloc_frames, STT_FUNC},
+    {"free_frame",   (uintptr_t)free_frame,   STT_FUNC},
 };
-
 
 module_info mi = {
     .name         = MI_NAME,
@@ -47,11 +48,12 @@ uintptr_t module_init(void)
     acpi_init();
     page_init();
     init_frame();
+    init_heap();
     plogk_info_ptr--;
     return 0;
 }
 module_info *_start(kernel_info *ki)
 {
-    _kinfo=ki;
-    return (module_info*)&mi;
+    _kinfo = ki;
+    return (module_info *)&mi;
 }

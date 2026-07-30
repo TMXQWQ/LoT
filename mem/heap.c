@@ -60,9 +60,9 @@ void *alloc_4k_aligned_mem(size_t size)
 }
 
 /* Allocate an empty memory */
-void *calloc(size_t a, size_t b)
-{
-    void *p = malloc(a * b);
-    memset(p, 0, a * b);
-    return p;
-}
+// void *calloc(size_t a, size_t b)
+// {
+//     void *p = malloc(a * b);
+//     memset(p, 0, a * b);
+//     return p;
+// }
