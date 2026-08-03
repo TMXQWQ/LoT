@@ -1,14 +1,22 @@
 #include "acpi.h"
+#include "alloc.h"
+#include "debug.h"
+#include "eis.h"
 #include "frame.h"
 #include "gdt.h"
 #include "heap.h"
 #include "idt.h"
+#include "interrupt.h"
 #include "kernel.h"
 #include "page.h"
 #include "printk.h"
+#include "stddef.h"
 #include "tkm.h"
+#include "tty.h"
+#include "video.h"
 #include <elf.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 /* Module Info */
 #define Mod_Name               UxTK
@@ -43,12 +51,22 @@ uintptr_t module_init(void)
 {
     plogk_info_stack[++plogk_info_ptr] = "UxTK";
     plogk("Start init Limine_on_TKernel module.\n");
+    page_init();
     init_gdt();
     init_idt();
+    isr_registe_handle();
     acpi_init();
-    page_init();
     init_frame();
     init_heap();
+    init_fpu(); // Initialize FPU/MMX
+    init_sse(); // Initialize SSE/SSE2
+    init_avx(); // Initialize AVX/AVX2
+    video_init();
+    stdio.handler = &tty_writer_handler;
+    uint32_t *ptr = (uint32_t *)calloc(1, sizeof(uint32_t));
+    if (!ptr) { panic("Error while initing heap. "); }
+    *ptr = 0;
+    free(ptr);
     plogk_info_ptr--;
     return 0;
 }

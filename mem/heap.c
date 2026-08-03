@@ -12,12 +12,13 @@
 #include "heap.h"
 #include "alloc.h"
 #include "hhdm.h"
+#include "kernel.h"
 #include "limine.h"
 #include "page.h"
+#include "printk.h"
 #include "stddef.h"
 #include "stdint.h"
 #include "string.h"
-#include "kernel.h"
 
 uint64_t heap_start = 0;
 uint64_t heap_size  = 0;
@@ -48,6 +49,7 @@ void init_heap(void)
     select_heap_space(KERNEL_HEAP_MIN_SIZE);
     page_map_range_to_random(get_kernel_pagedir(), (uint64_t)phys_to_virt(heap_start), heap_size, KERNEL_PTE_FLAGS);
     heap_init(phys_to_virt(heap_start), heap_size);
+    plogk("heap inited.\n");
 }
 
 /* Allocate 4k-aligned memory */
@@ -60,9 +62,9 @@ void *alloc_4k_aligned_mem(size_t size)
 }
 
 /* Allocate an empty memory */
-// void *calloc(size_t a, size_t b)
-// {
-//     void *p = malloc(a * b);
-//     memset(p, 0, a * b);
-//     return p;
-// }
+void *calloc(size_t a, size_t b)
+{
+    void *p = malloc(a * b);
+    memset(p, 0, a * b);
+    return p;
+}

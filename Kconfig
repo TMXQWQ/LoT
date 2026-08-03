@@ -5,4 +5,27 @@ menu "Uinxed-Kernel on TKernel"
         depends on m
         help
             "Uinxed-Kernel on TKernel"
+    menu "Extended instruction set"
+
+    config CPU_FEATURE_FPU
+      bool "Enable X87FPU (Intel 80X87 Floating-Point Unit)"
+      default y
+      help
+        "Set whether to enable X87FPU/MMX."
+
+    config CPU_FEATURE_SSE
+      depends on CPU_FEATURE_FPU
+      bool "Enable SSE/SSE2 (Streaming SIMD Extensions)"
+      default y
+      help
+        "Set whether to enable SSE/SSE2."
+
+    config CPU_FEATURE_AVX
+      depends on CPU_FEATURE_SSE
+      bool "Enable AVX/AVX2 (Advanced Vector Extensions)"
+      default y
+      help
+        "Set whether to enable AVX/AVX2."
+
+  endmenu
 endmenu

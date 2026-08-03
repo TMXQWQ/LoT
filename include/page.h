@@ -21,7 +21,7 @@
 #define PTE_USER         (0x1 << 2)
 #define PTE_HUGE         (0x1 << 7)
 #define PTE_NO_EXECUTE   (((uint64_t)0x1) << 63)
-#define KERNEL_PTE_FLAGS (PTE_PRESENT | PTE_WRITEABLE | PTE_NO_EXECUTE)
+#define KERNEL_PTE_FLAGS (PTE_PRESENT | PTE_WRITEABLE)
 
 #define PAGE_SIZE 0x1000
 

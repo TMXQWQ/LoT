@@ -1,14 +1,6 @@
 -include ../../.config
 
 ModuleName  := UxTK
-ifeq ($(VERBOSE), 1)
-  V=
-  Q=
-else
-  V=@printf "\033[1;32m[ Build ]\033[0m $@ ...\n";
-  Q=@
-endif
-
 
 
 CC	:=	$(CONFIG_ARCH)-linux-gnu-gcc
@@ -21,6 +13,26 @@ LIBS			:= $(shell find lib/ -name "lib*.a")
 LD_FLAGS       := -nostdlib -e _start -T ../module_default.ld
 LD					:= ld.lld
 DEPS           := $(OBJS:%.o=%.d)
+
+ifeq ($(VERBOSE), 1)
+  V=
+  Q=
+else
+  V=@printf "\033[1;32m[ Build ]\033[0m $@ ...\n";
+  Q=@
+endif
+
+ifeq ($(CONFIG_CPU_FEATURE_FPU), y)
+  C_CONFIG += -DCPU_FEATURE_FPU=1 -m-mmx -m-80387
+endif
+
+ifeq ($(CONFIG_CPU_FEATURE_SSE), y)
+  C_CONFIG += -DCPU_FEATURE_SSE=1 -m-sse -m-sse2
+endif
+
+ifeq ($(CONFIG_CPU_FEATURE_AVX), y)
+  C_CONFIG += -DCPU_FEATURE_AVX=1 -m-avx -m-avx2
+endif
 
 ifeq ($(CONFIG_$(ModuleName)), m)
 
