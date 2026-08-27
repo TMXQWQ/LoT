@@ -9,18 +9,22 @@
  *
  */
 
-#include "tty.h"
 #include "serial.h"
+#include "spin_lock.h"
 #include "stdint.h"
 #include "stdlib.h"
 #include "string.h"
+#include "tty.h"
 #include "video.h"
 
-tty_device_t  boot_tty     = {0, 0};
-tty_device_t *boot_tty_ptr = 0;
+tty_device_t  boot_tty     = {TTY_DEVICE_ALL, 0};
+tty_device_t *boot_tty_ptr = &boot_tty;
 
 static char           tty_buff[TTY_BUF_SIZE] = {0};
 static volatile char *tty_buff_ptr           = tty_buff;
+
+/* 保护 tty 缓冲区的自旋锁 */
+static spinlock_t tty_lock = {0, 0};
 
 writer tty_writer = {
     .data    = 0,
@@ -90,6 +94,8 @@ tty_device_t parse_boot_tty_str(char *boot_tty_str)
         tty_dev.type = TTY_DEVICE_VGA;
     } else if (!strcmp(type_str, "ttyS")) {
         tty_dev.type = TTY_DEVICE_SERIAL;
+    } else if (!strcmp(type_str, "all")) {
+        tty_dev.type = TTY_DEVICE_ALL;
     } else {
         tty_dev.type = TTY_DEVICE_ALL;
     }
@@ -98,8 +104,9 @@ tty_device_t parse_boot_tty_str(char *boot_tty_str)
 }
 
 /* Output the buffer data to the specified device according to the configuration
+ * (internal, caller must hold the tty lock)
  */
-void tty_buff_flush(void)
+static void tty_buff_flush_unlocked(void)
 {
     tty_buff_ptr              = tty_buff;
     tty_device_t *tty_device  = get_boot_tty();
@@ -188,6 +195,14 @@ void tty_buff_flush(void)
     tty_buff[0]  = '\0';
 }
 
+/* Output the buffer data to the specified device (locked public API) */
+void tty_buff_flush(void)
+{
+    spin_lock(&tty_lock);
+    tty_buff_flush_unlocked();
+    spin_unlock(&tty_lock);
+}
+
 /* Add character data to the teletype buffer */
 static void tty_buff_add(const char ch)
 {
@@ -197,21 +212,27 @@ static void tty_buff_add(const char ch)
     if (tty_buff_ptr - tty_buff >= TTY_BUF_SIZE - 1 || ch == '\n') {
         /* Flush */
         *tty_buff_ptr = '\0';
-        tty_buff_flush();
+        tty_buff_flush_unlocked();
     }
     *tty_buff_ptr = '\0';
 }
 
 /* Print characters to tty */
 void tty_print_ch(const char ch)
-{ tty_buff_add(ch); }
+{
+    spin_lock(&tty_lock);
+    tty_buff_add(ch);
+    spin_unlock(&tty_lock);
+}
 
 /* Print string to tty */
 void tty_print_str(const char *str)
 {
     const char *str_clone = str;
+    spin_lock(&tty_lock);
     while (*str_clone != '\0') {
         tty_buff_add(*str_clone);
         str_clone++;
     }
+    spin_unlock(&tty_lock);
 }

@@ -1,4 +1,5 @@
 #include "alloc.h"
+#include "spin_lock.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h> // for memcpy, memset
@@ -30,6 +31,9 @@ typedef size_t footer_t;
 static uint8_t *heap_start       = NULL; // 堆起始地址
 static uint8_t *heap_end         = NULL; // 堆结束地址（不含）
 static int      heap_initialized = 0;    // 是否已初始化
+
+/* 保护堆分配器的自旋锁 */
+static spinlock_t heap_lock = {0, 0};
 
 /* -------------------- 内部辅助函数 -------------------- */
 
@@ -232,41 +236,37 @@ int heap_init(uint8_t *address, size_t size)
     return 0;
 }
 
-void *malloc(size_t size)
+/* ---------- 内部不加锁实现（供加锁包装调用） ---------- */
+
+static void *malloc_unlocked(size_t size)
 { return alloc_base(size, DEFAULT_ALIGNMENT); }
 
-void *aligned_alloc(size_t alignment, size_t size)
+static void *aligned_alloc_unlocked(size_t alignment, size_t size)
 {
-    // 标准要求 size 是 alignment 的倍数，这里不强制，但会确保对齐
     if (size == 0) return NULL;
     return alloc_base(size, alignment);
 }
 
-void free(void *ptr)
+static void free_unlocked(void *ptr)
 {
     if (ptr == NULL) return;
     if (!heap_initialized) return;
 
-    // 从用户指针前读取块起始地址
     void *block_start = get_block_start(ptr);
-    if (block_start == NULL) return; // 非法指针
+    if (block_start == NULL) return;
 
-    // 检查该块是否已分配，且指针确实指向其用户数据区
-    if (!is_allocated(block_start)) return; // 重复释放或非法
+    if (!is_allocated(block_start)) return;
     if ((uint8_t *)ptr < (uint8_t *)block_start + sizeof(header_t) + sizeof(void *)) return;
 
-    // 标记为空闲
     set_allocated(block_start, 0);
-
-    // 合并前后空闲块
     merge_both(block_start);
 }
 
-void *realloc(void *ptr, size_t new_size)
+static void *realloc_unlocked(void *ptr, size_t new_size)
 {
-    if (ptr == NULL) return malloc(new_size);
+    if (ptr == NULL) return malloc_unlocked(new_size);
     if (new_size == 0) {
-        free(ptr);
+        free_unlocked(ptr);
         return NULL;
     }
     if (!heap_initialized) return NULL;
@@ -276,45 +276,35 @@ void *realloc(void *ptr, size_t new_size)
     if (!is_allocated(block_start)) return NULL;
 
     size_t cur_size = get_block_size(block_start);
-    // 计算当前块中用户数据可用大小
     size_t offset = (uint8_t *)ptr - (uint8_t *)block_start;
     size_t usable = cur_size - offset - sizeof(footer_t);
 
-    if (new_size <= usable) {
-        // 当前块足够，直接返回原指针
-        return ptr;
-    }
+    if (new_size <= usable) return ptr;
 
-    // 尝试扩展：检查后一块是否空闲且合并后足够
     uint8_t *next_start = (uint8_t *)block_start + cur_size;
     if (next_start < heap_end && !is_allocated(next_start)) {
         size_t next_size = get_block_size(next_start);
         size_t combined  = cur_size + next_size;
-        // 计算扩展后用户数据可用大小（偏移不变）
         size_t new_usable = combined - offset - sizeof(footer_t);
         if (new_usable >= new_size) {
-            // 合并后一块
             set_block_size(block_start, combined);
             set_footer(block_start, combined);
             set_allocated(block_start, 1);
-            // 用户数据指针不变，可用空间变大
             return ptr;
         }
     }
 
-    // 无法扩展，分配新块并拷贝数据
-    void *new_ptr = malloc(new_size);
+    void *new_ptr = malloc_unlocked(new_size);
     if (new_ptr == NULL) return NULL;
 
-    // 拷贝原数据（取较小值）
     size_t copy_size = (usable < new_size) ? usable : new_size;
     memcpy(new_ptr, ptr, copy_size);
 
-    free(ptr);
+    free_unlocked(ptr);
     return new_ptr;
 }
 
-size_t usable_size(void *ptr)
+static size_t usable_size_unlocked(void *ptr)
 {
     if (ptr == NULL) return 0;
     if (!heap_initialized) return 0;
@@ -326,4 +316,45 @@ size_t usable_size(void *ptr)
     size_t cur_size = get_block_size(block_start);
     size_t offset   = (uint8_t *)ptr - (uint8_t *)block_start;
     return cur_size - offset - sizeof(footer_t);
+}
+
+/* ---------- 公开加锁包装 ---------- */
+
+void *malloc(size_t size)
+{
+    spin_lock(&heap_lock);
+    void *p = malloc_unlocked(size);
+    spin_unlock(&heap_lock);
+    return p;
+}
+
+void *aligned_alloc(size_t alignment, size_t size)
+{
+    spin_lock(&heap_lock);
+    void *p = aligned_alloc_unlocked(alignment, size);
+    spin_unlock(&heap_lock);
+    return p;
+}
+
+void free(void *ptr)
+{
+    spin_lock(&heap_lock);
+    free_unlocked(ptr);
+    spin_unlock(&heap_lock);
+}
+
+void *realloc(void *ptr, size_t new_size)
+{
+    spin_lock(&heap_lock);
+    void *p = realloc_unlocked(ptr, new_size);
+    spin_unlock(&heap_lock);
+    return p;
+}
+
+size_t usable_size(void *ptr)
+{
+    spin_lock(&heap_lock);
+    size_t sz = usable_size_unlocked(ptr);
+    spin_unlock(&heap_lock);
+    return sz;
 }

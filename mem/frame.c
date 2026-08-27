@@ -11,13 +11,17 @@
 
 #include "frame.h"
 #include "hhdm.h"
+#include "kernel.h"
 #include "limine.h"
 #include "page.h"
 #include "printk.h"
-#include "kernel.h"
+#include "spin_lock.h"
 
 frame_allocator_t frame_allocator;
 uint64_t          memory_size = 0;
+
+/* 保护帧分配器的自旋锁 */
+static spinlock_t frame_lock = {0, 0};
 
 /* Initialize memory frame */
 void init_frame(void)
@@ -77,12 +81,14 @@ void init_frame(void)
 /* Allocate memory frame */
 uint64_t alloc_frames(size_t count)
 {
+    spin_lock(&frame_lock);
     bitmap_t *bitmap      = &frame_allocator.bitmap;
     size_t    frame_index = bitmap_find_range(bitmap, count, 1);
 
-    if (frame_index == (size_t)-1) return 0;
+    if (frame_index == (size_t)-1) { spin_unlock(&frame_lock); return 0; }
     bitmap_set_range(bitmap, frame_index, frame_index + count, 0);
     frame_allocator.usable_frames -= count;
+    spin_unlock(&frame_lock);
     return frame_index * 4096;
 }
 
@@ -93,9 +99,11 @@ void free_frame(uint64_t addr)
     size_t frame_index = addr / 4096;
 
     if (frame_index == 0) return;
+    spin_lock(&frame_lock);
     bitmap_t *bitmap = &frame_allocator.bitmap;
     bitmap_set(bitmap, frame_index, 1);
     frame_allocator.usable_frames++;
+    spin_unlock(&frame_lock);
 }
 
 /* Print memory map */
